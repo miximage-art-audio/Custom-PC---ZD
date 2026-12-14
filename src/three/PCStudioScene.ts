@@ -27,6 +27,7 @@ import {
 export interface SceneCallbacks {
   onPartHover: (partId: PartId | null) => void;
   onPartClick: (partId: PartId) => void;
+  onUserOrbit?: () => void;
 }
 
 export interface SceneSyncPayload {
@@ -44,6 +45,7 @@ export interface SceneSyncPayload {
   thermalIntensity: number;
   guidedTargetPart: PartId | null;
   appearance: StudioAppearance;
+  autoTurntable: boolean;
 }
 
 const CAMERA_PRESETS: Record<CameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
@@ -220,9 +222,13 @@ export class PCStudioScene {
     this.controls.update();
 
     this.controls.addEventListener('start', () => {
-      // Cancel scripted camera transition immediately so user controls never fight
+      // Cancel scripted camera transition & showcase turntable immediately so user controls never fight
       this.camGoalPos = null;
       this.camGoalTarget = null;
+      if (this.controls.autoRotate) {
+        this.controls.autoRotate = false;
+        this.callbacks.onUserOrbit?.();
+      }
     });
     this.controls.addEventListener('change', () => {
       this.requestRender();
@@ -611,6 +617,10 @@ export class PCStudioScene {
       this.guidedSlotBeacon.visible = false;
     }
 
+    // Phase 4: 3D Showcase Turntable Auto-Orbit
+    this.controls.autoRotate = payload.autoTurntable;
+    this.controls.autoRotateSpeed = 1.45;
+
     // Immediate screen redraw for instant state transitions
     this.drawMonitor(0);
     this.requestRender();
@@ -696,6 +706,48 @@ export class PCStudioScene {
     this.camGoalTarget = _scratchTarget.clone();
     this.camGoalPos = _scratchTarget.clone().add(new THREE.Vector3(0.32, 0.22, 1.05));
     this.requestRender();
+  }
+
+  public captureSnapshotDataUrl(caption: {
+    presetId: string;
+    specLine: string;
+    budgetLine: string;
+  }): string {
+    this.renderer.render(this.scene, this.camera);
+    const src = this.renderer.domElement;
+    const out = document.createElement('canvas');
+    out.width = src.width;
+    out.height = src.height;
+    const ctx = out.getContext('2d');
+    if (!ctx) return src.toDataURL('image/png');
+
+    ctx.drawImage(src, 0, 0);
+
+    // Subtle branded studio spec footer strip on snapshot PNG
+    const barH = Math.max(54, Math.round(out.height * 0.08));
+    ctx.fillStyle = 'rgba(11, 14, 20, 0.88)';
+    ctx.fillRect(0, out.height - barH, out.width, barH);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(0, out.height - barH, out.width, 2);
+
+    const padX = Math.round(out.width * 0.025);
+    const titleSize = Math.max(15, Math.round(barH * 0.34));
+    const subSize = Math.max(12, Math.round(barH * 0.25));
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = `700 ${titleSize}px "Chakra Petch", sans-serif`;
+    ctx.fillText(`RIGFORGE 3D  ·  ${caption.presetId}`, padX, out.height - barH * 0.52);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = `500 ${subSize}px "IBM Plex Sans Thai", sans-serif`;
+    ctx.fillText(caption.specLine, padX, out.height - barH * 0.18);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = `700 ${titleSize}px "JetBrains Mono", monospace`;
+    ctx.fillText(caption.budgetLine, out.width - padX, out.height - barH * 0.36);
+
+    return out.toDataURL('image/png');
   }
 
   private drawMonitor(nowMs: number): void {
@@ -887,6 +939,10 @@ export class PCStudioScene {
     } else {
       this.guidedPartBeacon.visible = false;
       this.guidedSlotBeacon.visible = false;
+    }
+
+    if (this.controls.autoRotate) {
+      keepAnimating = true;
     }
 
     this.controls.update();

@@ -33,6 +33,7 @@ import { ThermalLegendHud } from './components/ThermalLegendHud';
 import { CompareDrawer } from './components/CompareDrawer';
 import { StudioCustomizeDrawer } from './components/StudioCustomizeDrawer';
 import { PrintQuotationSheet } from './components/PrintQuotationSheet';
+import { AdvisorBenchmarkDrawer } from './components/AdvisorBenchmarkDrawer';
 
 // Default to SET-19 (75,000 THB Ryzen 7 9700X + RX 9070 XT + AIO 360mm) for a rich showcase on load
 const DEFAULT_PRESET = PRESET_BUILDS[18];
@@ -61,6 +62,8 @@ export default function App() {
   const [compatOpen, setCompatOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [advisorOpen, setAdvisorOpen] = useState(false);
+  const [autoTurntable, setAutoTurntable] = useState(false);
   const [comparePresetId, setComparePresetId] = useState<string>('SET-30');
   const [guidedMode, setGuidedMode] = useState(false);
   const [showAirflow, setShowAirflow] = useState(false);
@@ -157,6 +160,7 @@ export default function App() {
     const studio = new PCStudioScene(mount, {
       onPartHover: (partId) => setHoveredPart(partId),
       onPartClick: (partId) => togglePartRef.current(partId),
+      onUserOrbit: () => setAutoTurntable(false),
     });
     sceneRef.current = studio;
 
@@ -186,6 +190,7 @@ export default function App() {
       thermalIntensity: thermalProfile.thermalIntensity,
       guidedTargetPart: guidedStep?.partId ?? null,
       appearance,
+      autoTurntable,
     });
   }, [
     activePreset,
@@ -199,6 +204,7 @@ export default function App() {
     thermalProfile,
     guidedStep,
     appearance,
+    autoTurntable,
   ]);
 
   // If a critical part is removed or becomes incompatible while PC is running, cut power to POST Error
@@ -269,6 +275,7 @@ export default function App() {
   }, [powerState]);
 
   const handleSelectCamera = useCallback((cam: CameraPreset) => {
+    setAutoTurntable(false);
     setActiveCamera(cam);
     sceneRef.current?.setCameraPreset(cam);
   }, []);
@@ -335,6 +342,8 @@ export default function App() {
         setPresetsOpen(false);
         setCompatOpen(false);
         setCompareOpen(false);
+        setStudioOpen(false);
+        setAdvisorOpen(false);
         setExplodePct(0);
         setDetachedParts(new Set(ASSEMBLY_STEPS.map((s) => s.partId)));
         setActiveCamera('inside');
@@ -366,6 +375,7 @@ export default function App() {
     setPresetsOpen(false);
     setCompatOpen(false);
     setStudioOpen(false);
+    setAdvisorOpen(false);
     setComparePresetId((prev) =>
       prev === activePreset.id
         ? activePreset.id === 'SET-30'
@@ -380,8 +390,56 @@ export default function App() {
     setPresetsOpen(false);
     setCompatOpen(false);
     setCompareOpen(false);
+    setAdvisorOpen(false);
     setStudioOpen(true);
   }, []);
+
+  const handleOpenAdvisor = useCallback(() => {
+    setPresetsOpen(false);
+    setCompatOpen(false);
+    setCompareOpen(false);
+    setStudioOpen(false);
+    setAdvisorOpen(true);
+  }, []);
+
+  const handleToggleTurntable = useCallback(() => {
+    setAutoTurntable((prev) => {
+      const next = !prev;
+      setBannerMessage(
+        next ? 'เปิดโหมดหมุนโชว์ 360° (ลากเมาส์เพื่อหยุดหมุนได้ทันที)' : 'หยุดการหมุนโชว์ 360° แล้ว'
+      );
+      return next;
+    });
+  }, []);
+
+  const handleCaptureSnapshot = useCallback(() => {
+    const studio = sceneRef.current;
+    if (!studio) return;
+    const budget = isCustomized ? report.totalPriceThb : activePreset.targetBudgetThb;
+    const dataUrl = studio.captureSnapshotDataUrl({
+      presetId: activePreset.id,
+      specLine: `${components.cpu.name} · ${components.gpu.name} · ${components.ram.name}`,
+      budgetLine: `~${budget.toLocaleString('th-TH')} THB`,
+    });
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `rigforge-3d-${activePreset.id.toLowerCase()}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    soundRef.current?.playPartToggle(true);
+    setBannerMessage(`บันทึกภาพเครื่อง 3 มิติ (${a.download}) เรียบร้อยแล้ว`);
+  }, [isCustomized, report.totalPriceThb, activePreset.id, activePreset.targetBudgetThb, components]);
+
+  const handleApplyUpgrade = useCallback(
+    <K extends keyof BuildComponents>(key: K, value: BuildComponents[K], label: string) => {
+      setComponents((prev) => ({ ...prev, [key]: value }));
+      setIsCustomized(true);
+      soundRef.current?.playPartToggle(true);
+      setBannerMessage(`${label} เรียบร้อยแล้ว (อัปเดตโมเดล 3 มิติทันที)`);
+    },
+    []
+  );
 
   const handleSaveCurrentBuild = useCallback(
     (customName: string) => {
@@ -493,6 +551,7 @@ export default function App() {
         data-rgb-theme={appearance.rgbTheme}
         data-case-finish={appearance.caseFinish}
         data-saved-count={savedBuilds.length}
+        data-turntable={autoTurntable ? 'true' : 'false'}
       >
       {/* Dedicated Isolated WebGL Canvas Container */}
       <div
@@ -609,6 +668,8 @@ export default function App() {
         onFocusPart={handleFocusPart}
         activeCamera={activeCamera}
         onSelectCamera={handleSelectCamera}
+        autoTurntable={autoTurntable}
+        onToggleTurntable={handleToggleTurntable}
         powerState={powerState}
         onTogglePower={handleTogglePower}
         muted={muted}
@@ -617,16 +678,19 @@ export default function App() {
           setCompatOpen(false);
           setCompareOpen(false);
           setStudioOpen(false);
+          setAdvisorOpen(false);
           setPresetsOpen(true);
         }}
         onOpenCompatibility={() => {
           setPresetsOpen(false);
           setCompareOpen(false);
           setStudioOpen(false);
+          setAdvisorOpen(false);
           setCompatOpen(true);
         }}
         onOpenCompare={handleOpenCompare}
         onOpenStudio={handleOpenStudio}
+        onOpenAdvisor={handleOpenAdvisor}
         savedCount={savedBuilds.length}
         guidedMode={guidedMode}
         onToggleGuidedMode={handleToggleGuidedMode}
@@ -690,6 +754,21 @@ export default function App() {
         onTogglePower={handleTogglePower}
         onNotify={setBannerMessage}
         onClose={() => setStudioOpen(false)}
+      />
+
+      <AdvisorBenchmarkDrawer
+        open={advisorOpen}
+        activePreset={activePreset}
+        components={components}
+        autoTurntable={autoTurntable}
+        onToggleTurntable={handleToggleTurntable}
+        onCaptureSnapshot={handleCaptureSnapshot}
+        onSelectPreset={(preset) => {
+          handleSelectPreset(preset);
+          setAdvisorOpen(false);
+        }}
+        onApplyUpgrade={handleApplyUpgrade}
+        onClose={() => setAdvisorOpen(false)}
       />
       </main>
     </>

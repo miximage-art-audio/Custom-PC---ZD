@@ -3,11 +3,13 @@ import {
   ArrowRightLeft,
   ChevronDown,
   ChevronUp,
+  Gauge,
   GraduationCap,
   Layers,
   Minimize2,
   Palette,
   Power,
+  RotateCw,
   Volume2,
   VolumeX,
   Cpu,
@@ -31,6 +33,8 @@ interface StudioDockProps {
   onFocusPart: (partId: PartId) => void;
   activeCamera: CameraPreset;
   onSelectCamera: (preset: CameraPreset) => void;
+  autoTurntable: boolean;
+  onToggleTurntable: () => void;
   powerState: PowerState;
   onTogglePower: () => void;
   muted: boolean;
@@ -39,6 +43,7 @@ interface StudioDockProps {
   onOpenCompatibility: () => void;
   onOpenCompare: () => void;
   onOpenStudio: () => void;
+  onOpenAdvisor: () => void;
   savedCount: number;
   guidedMode: boolean;
   onToggleGuidedMode: () => void;
@@ -79,6 +84,8 @@ export const StudioDock: React.FC<StudioDockProps> = ({
   onFocusPart,
   activeCamera,
   onSelectCamera,
+  autoTurntable,
+  onToggleTurntable,
   powerState,
   onTogglePower,
   muted,
@@ -87,6 +94,7 @@ export const StudioDock: React.FC<StudioDockProps> = ({
   onOpenCompatibility,
   onOpenCompare,
   onOpenStudio,
+  onOpenAdvisor,
   savedCount,
   guidedMode,
   onToggleGuidedMode,
@@ -208,13 +216,13 @@ export const StudioDock: React.FC<StudioDockProps> = ({
       </button>
 
       {/* Main Unified Bottom Control Bar (Zero backdrop-blur for fast WebGL) */}
-      <div className="pointer-events-auto w-full px-2.5 py-2 rounded-xl bg-[#0e131d]/95 border border-white/12 shadow-2xl flex flex-wrap xl:flex-nowrap items-center justify-between gap-1.5">
-        {/* Zone 1: Configurator & Compare Drawers */}
+      <div className="pointer-events-auto w-full px-2 py-2 rounded-xl bg-[#0e131d]/95 border border-white/12 shadow-2xl flex flex-wrap xl:flex-nowrap items-center justify-between gap-1">
+        {/* Zone 1: Configurator, Advisor, Compare & Studio Drawers */}
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onOpenPresets}
-            className="h-9 px-2.5 rounded-lg bg-[#161e2e] hover:bg-[#1e293d] border border-white/10 text-xs font-medium text-slate-100 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="h-9 px-2 rounded-lg bg-[#161e2e] hover:bg-[#1e293d] border border-white/10 text-xs font-medium text-slate-100 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Cpu className="w-3.5 h-3.5 text-amber-400" />
             สเปค 30 ชุด
@@ -222,8 +230,17 @@ export const StudioDock: React.FC<StudioDockProps> = ({
 
           <button
             type="button"
+            onClick={onOpenAdvisor}
+            className="h-9 px-2 rounded-lg bg-[#161e2e] hover:bg-[#1e293d] border border-emerald-500/30 text-xs font-medium text-slate-100 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          >
+            <Gauge className="w-3.5 h-3.5 text-emerald-400" />
+            จัดสเปค/FPS
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenCompatibility}
-            className={`h-9 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`h-9 px-2 rounded-lg border text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               errorCount > 0
                 ? 'bg-rose-950/70 border-rose-500/50 text-rose-200 hover:bg-rose-900/70'
                 : warningCount > 0
@@ -359,7 +376,7 @@ export const StudioDock: React.FC<StudioDockProps> = ({
                 type="button"
                 onClick={() => onSelectCamera(cam.id)}
                 className={`px-1.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  activeCamera === cam.id
+                  activeCamera === cam.id && !autoTurntable
                     ? 'bg-slate-700 text-white'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
@@ -367,6 +384,20 @@ export const StudioDock: React.FC<StudioDockProps> = ({
                 {cam.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={onToggleTurntable}
+              aria-pressed={autoTurntable}
+              aria-label="หมุนโชว์ 360 องศา"
+              title="หมุนโชว์ 360°"
+              className={`px-1.5 py-1 text-[11px] font-medium rounded-md transition-colors inline-flex items-center gap-0.5 whitespace-nowrap cursor-pointer ${
+                autoTurntable
+                  ? 'bg-amber-500/25 text-amber-300'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <RotateCw className="w-3 h-3" />
+            </button>
           </div>
 
           <button
